@@ -55,7 +55,54 @@ internal static class PdfBackup {
      try{File.WriteAllBytes(tmp,pdf.ToArray());if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}finally{if(File.Exists(tmp))File.Delete(tmp);}
    }
  }
- public static Ledger Read(string path){
+ public static void WritePayroll(string path,Ledger book){
+   var closings=book.Closings.OrderBy(x=>book.People.First(p=>p.Id==x.Person).Name).ToList();
+   if(closings.Count==0)throw new IOException("Keine abgeschlossenen Abrechnungen vorhanden.");
+   var month=closings[0].Month;
+   if(closings.Any(x=>x.Month.Year!=month.Year||x.Month.Month!=month.Month))throw new IOException("Ein Bericht darf nur einen Abrechnungsmonat enthalten.");
+   var lines=new List<string>{"LOHNABRECHNUNG · MONATSÜBERSICHT","Don Camillo  |  "+month.ToString("MMMM yyyy"),"",
+     "Mitarbeitende                    Arbeitszeit     Auszahlung       Brutto      Übertrag"};
+   int worked=0,paid=0,carry=0;decimal amount=0;
+   foreach(var c in closings){
+     var person=book.People.FirstOrDefault(p=>p.Id==c.Person);
+     if(person==null)continue;
+     worked+=c.Worked;paid+=c.Paid;carry+=c.Carry;amount+=c.Amount;
+     var name=person.Name.Length>29?person.Name.Substring(0,29):person.Name;
+     lines.Add(String.Format("{0,-30} {1,10} {2,12} {3,13} {4,10}",
+       name,Hours(c.Worked),Hours(c.Paid),c.Amount.ToString("C"),Hours(c.Carry)));
+   }
+   lines.Add("");
+   lines.Add(String.Format("{0,-30} {1,10} {2,12} {3,13} {4,10}",
+     "Gesamt",Hours(worked),Hours(paid),amount.ToString("C"),Hours(carry)));
+   lines.Add("");
+   lines.Add("Erstellt am "+DateTime.Now.ToString("dd.MM.yyyy"));
+   int pages=(lines.Count+39)/40;
+   using(var pdf=new MemoryStream()){
+     var offsets=new List<long>{0};
+     Action<string> put=value=>{var data=Latin.GetBytes(value);pdf.Write(data,0,data.Length);};
+     Action<int> begin=id=>{offsets.Add(pdf.Position);put(id+" 0 obj\n");};
+     put("%PDF-1.4\n");
+     begin(1);put("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+     begin(2);put("<< /Type /Pages /Count "+pages+" /Kids ["+String.Join(" ",Enumerable.Range(0,pages).Select(i=>(4+i*2)+" 0 R").ToArray())+"] >>\nendobj\n");
+     begin(3);put("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
+     for(int page=0;page<pages;page++){
+       int id=4+page*2;
+       begin(id);put("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents "+(id+1)+" 0 R >>\nendobj\n");
+       var content=new StringBuilder("0.06 0.19 0.18 rg BT /F1 20 Tf 40 545 Td (Don Camillo) Tj ET\n0 0 0 rg BT /F1 10 Tf 40 515 Td 18 TL\n");
+       foreach(var line in lines.Skip(page*40).Take(40))content.Append("("+Escape(line)+") Tj T*\n");
+       content.Append("ET\nBT /F1 9 Tf 40 25 Td (Personalverwaltung · Vertraulich · Seite "+(page+1)+" / "+pages+") Tj ET\n");
+       string body=content.ToString();
+       begin(id+1);put("<< /Length "+Latin.GetByteCount(body)+" >>\nstream\n"+body+"endstream\nendobj\n");
+     }
+     long xref=pdf.Position;put("xref\n0 "+offsets.Count+"\n0000000000 65535 f \n");
+     foreach(long offset in offsets.Skip(1))put(offset.ToString("0000000000")+" 00000 n \n");
+     put("trailer\n<< /Size "+offsets.Count+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+     string tmp=path+"."+Guid.NewGuid()+".tmp";
+     try{File.WriteAllBytes(tmp,pdf.ToArray());if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
+     finally{if(File.Exists(tmp))File.Delete(tmp);}
+   }
+ }
+ static string Hours(int value){return (value/60)+" Std. "+(value%60).ToString("00")+" Min.";} public static Ledger Read(string path){
    using(var stream=File.OpenRead(path)){
      int length=(int)Math.Min(512,stream.Length);stream.Seek(-length,SeekOrigin.End);
      var reader=new BinaryReader(stream);string tail=Latin.GetString(reader.ReadBytes(length));
@@ -69,3 +116,5 @@ internal static class PdfBackup {
    }
  }
 }}
+
+

@@ -185,11 +185,12 @@ public partial class MainWindow:Window {
    }
    ActionButton(Body,"Abgeschlossene Abrechnungen als PDF exportieren",()=>{
      var file=new SaveFileDialog{Filter="PDF-Bericht|*.pdf",FileName="DonCamillo-Abschluss-"+month.ToString("yyyy-MM")+".pdf"};
-     if(file.ShowDialog()==true)PdfBackup.Write(file.FileName,snapshot);
+     if(file.ShowDialog()==true)PdfBackup.WritePayroll(file.FileName,snapshot);
    });
  } void Summary(Closing c){if(c.ModelName!=null)Note(c.ModelName+"   ·   "+c.HourlyWage.ToString("C")+" / Std.");Note("Guthaben zu Monatsbeginn     "+Hours(c.Opening));Note("Geleistete Arbeit     "+Hours(c.Worked));Note("Zur Auszahlung     "+Hours(c.Paid)+"     ·     "+c.Amount.ToString("C"));Note("Übertrag in den Folgemonat     "+Hours(c.Carry));}
  void Backup(){Page("Datensicherung","Eine PDF-Sicherung lässt sich lesen und hier wiederherstellen. Eine .db-Datei enthält denselben Datenbestand als reine Datenbank. Beide enthalten vertrauliche Personaldaten.");ActionButton(row,"Als PDF sichern",()=>{var d=new SaveFileDialog{Filter="PDF-Sicherung|*.pdf",FileName="DonCamillo-"+DateTime.Today.ToString("yyyy-MM-dd")+".pdf"};if(d.ShowDialog()==true){PdfBackup.Write(d.FileName,book);Note("PDF mit Bericht und eingebetteter Datensicherung gespeichert.");}});ActionButton(row,"Datenbank sichern",()=>{var d=new SaveFileDialog{Filter="Don-Camillo-Sicherung|*.db",FileName="DonCamillo-"+DateTime.Now.ToString("yyyy-MM-dd-HHmm")+".db"};if(d.ShowDialog()==true){File.Copy(Store.FileName,d.FileName,true);Note("Sicherung erstellt.");}});ActionButton(row,"Sicherung wiederherstellen",()=>{var d=new OpenFileDialog{Filter="Don-Camillo-Sicherung|*.db;*.pdf"};if(d.ShowDialog()!=true)return;var restored=Path.GetExtension(d.FileName).Equals(".pdf",StringComparison.OrdinalIgnoreCase)?PdfBackup.Read(d.FileName):Store.Load(d.FileName);Require(restored.Hash!=null&&restored.Salt!=null,"Keine gültige Admin-Konfiguration.");if(Confirm("Aktuellen Bestand ersetzen? Vorher wird eine lokale Rücksicherung erstellt.")){File.Copy(Store.FileName,Path.Combine(Store.Folder,"Vor-Wiederherstellung-"+Guid.NewGuid()+".db"));Store.Save(restored);book=restored;current=null;Login();}});}
 }}
+
 
 
 
