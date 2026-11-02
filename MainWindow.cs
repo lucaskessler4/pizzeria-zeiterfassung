@@ -12,8 +12,8 @@ public partial class MainWindow:Window {
  public MainWindow(){InitializeComponent();book=File.Exists(Store.FileName)?Store.Load(Store.FileName):new Ledger();Login();}
  void Guard(Action action){try{action();}catch(Exception e){MessageBox.Show(this,e.Message,"Don Camillo",MessageBoxButton.OK,MessageBoxImage.Information);}}
  static void Require(bool ok,string message){if(!ok)throw new Exception(message);}
- void ActionButton(Panel panel,string title,Action action){var b=new Button{Content=title};b.Click+=(s,e)=>Guard(action);panel.Children.Add(b);}
- void Page(string title,string detail){Body.Children.Clear();Body.Children.Add(new TextBlock{Text=title,FontSize=29,FontFamily=new FontFamily("Georgia")});Note(detail);Row();}
+ void ActionButton(Panel panel,string title,Action action){var b=new Button{Content=title,HorizontalAlignment=HorizontalAlignment.Left};b.Click+=(s,e)=>Guard(action);panel.Children.Add(b);}
+ void Page(string title,string detail){Body.Children.Clear();Body.Children.Add(new TextBlock{Text=title,FontSize=29,FontWeight=FontWeights.SemiBold});Note(detail);Row();}
  void Note(string text){Body.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,12)});}
  void Row(){row=new WrapPanel();Body.Children.Add(row);}
  T Field<T>(string label,T input) where T:Control {var box=new StackPanel{Margin=new Thickness(0,6,14,10)};box.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,0,0,4)});box.Children.Add(input);row.Children.Add(box);return input;}
@@ -24,8 +24,75 @@ public partial class MainWindow:Window {
  static decimal Number(TextBox t,decimal max){decimal n;Require(decimal.TryParse(t.Text,NumberStyles.AllowDecimalPoint,CultureInfo.CurrentCulture,out n)&&n>=0&&n<=max,"Bitte einen gültigen Betrag eingeben.");return n;}
  static string Hours(int n){return (n/60)+" Std. "+(n%60).ToString("00")+" Min.";}
  void Save(){try{Store.Save(book);}catch{book=File.Exists(Store.FileName)?Store.Load(Store.FileName):new Ledger();current=null;Login();throw;}}
- void Login(){Nav.Children.Clear();bool setup=book.Hash==null;Page(setup?"Arbeitsplatz einrichten":"Willkommen zurück",setup?"Legen Sie das Passwort für die lokale Administration fest.":"Bitte melden Sie sich mit Ihrem Admin-Passwort an.");var pw=Field("Admin-Passwort",new PasswordBox{MinWidth=200,Padding=new Thickness(6)});var repeat=setup?Field("Passwort wiederholen",new PasswordBox{MinWidth=200,Padding=new Thickness(6)}):null;
- Action login=()=>{if(setup){Require(pw.Password.Length>=8&&pw.Password==repeat.Password,"Mindestens acht Zeichen verwenden und beide Eingaben prüfen.");book.Salt=Convert.ToBase64String(Guid.NewGuid().ToByteArray());book.Hash=book.Password(pw.Password);Save();}else Require(book.Hash==book.Password(pw.Password),"Das Passwort stimmt nicht.");Menu();Shifts();};ActionButton(Body,setup?"Arbeitsplatz einrichten":"Anmelden",login);pw.Focus();pw.KeyDown+=(s,e)=>{if(!setup&&e.Key==System.Windows.Input.Key.Enter)Guard(login);};}
+ void Login(){
+   Nav.Children.Clear();
+   if(book.Hash==null){
+     SetAdminPassword("123");
+     Store.Save(book);
+   }
+   Page("Admin-Anmeldung","Melden Sie sich an, um das Schichtbuch und die Personalverwaltung zu öffnen.");
+   var password=Field("Admin-Passwort",new PasswordBox{Width=268});
+   Row();
+   Action signIn=()=>{
+     Require(book.Hash==book.Password(password.Password),"Das Passwort stimmt nicht.");
+     password.Clear();
+     Menu();
+     Shifts();
+   };
+   ActionButton(row,"Anmelden",signIn);
+   password.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Guard(signIn);};
+   Note("ZUGANG VERWALTEN");
+   Row();
+   ActionButton(row,"IT-Support · Passwort zurücksetzen",SupportReset);
+   password.Focus();
+ }
+ void SetAdminPassword(string password){
+   book.Salt=Convert.ToBase64String(Guid.NewGuid().ToByteArray());
+   book.Hash=book.Password(password);
+ }
+ static bool SupportVerified(string password){
+   using(var derivation=new System.Security.Cryptography.Rfc2898DeriveBytes(password,Convert.FromBase64String("Z1gf4rPSFkGLtGhfcbcAAA=="),210000)){
+     var candidate=derivation.GetBytes(32);
+     var expected=Convert.FromBase64String("o3qIbQbOJ5dE5j/SOMZioxKbqaO89bwwlOpTmdZC3DM=");
+     int difference=0;
+     for(int i=0;i<candidate.Length;i++)difference|=candidate[i]^expected[i];
+     return difference==0;
+   }
+ }
+ void SupportReset(){
+   if(!PasswordDialog(false))return;
+   if(PasswordDialog(true)){
+     Login();
+     MessageBox.Show(this,"Das neue Admin-Passwort ist jetzt gültig.","Passwort geändert");
+   }
+ }
+ bool PasswordDialog(bool reset){
+   var panel=new StackPanel{Margin=new Thickness(26)};
+   var dialog=new Window{Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+     Title=reset?"Admin-Passwort ändern":"IT-Support bestätigen",Width=438,SizeToContent=SizeToContent.Height,
+     ResizeMode=ResizeMode.NoResize,Content=panel,Background=Brushes.White,FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+   panel.Children.Add(new TextBlock{Text=dialog.Title,FontSize=24,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,18)});
+   panel.Children.Add(new TextBlock{Text=reset?"Neues Admin-Passwort (mindestens 8 Zeichen)":"IT-Support-Passwort"});
+   var first=new PasswordBox();panel.Children.Add(first);
+   var repeat=new PasswordBox();
+   if(reset){panel.Children.Add(new TextBlock{Text="Neues Passwort wiederholen",Margin=new Thickness(0,12,0,0)});panel.Children.Add(repeat);}
+   var error=new TextBlock{Foreground=Brushes.Firebrick,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,6)};
+   panel.Children.Add(error);
+   var actions=new WrapPanel();panel.Children.Add(actions);
+   var submit=new Button{Content=reset?"Passwort speichern":"Weiter",IsDefault=true};
+   actions.Children.Add(submit);
+   actions.Children.Add(new Button{Content="Abbrechen",IsCancel=true});
+   submit.Click+=(s,e)=>Guard(()=>{
+     if(reset){
+       if(first.Password.Length<8||first.Password!=repeat.Password){error.Text="Mindestens acht Zeichen eingeben und beide Eingaben prüfen.";return;}
+       SetAdminPassword(first.Password);
+       Save();
+     }else if(!SupportVerified(first.Password)){error.Text="Das Support-Passwort stimmt nicht.";first.Clear();first.Focus();return;}
+     first.Clear();repeat.Clear();dialog.DialogResult=true;
+   });
+   dialog.Loaded+=(s,e)=>first.Focus();
+   return dialog.ShowDialog()==true;
+ }
  void Menu(){Nav.Children.Clear();ActionButton(Nav,"Schichten",Shifts);ActionButton(Nav,"Personal",Staff);ActionButton(Nav,"Urlaub",Vacation);ActionButton(Nav,"Monatsabschluss",CloseMonth);ActionButton(Nav,"Sicherung",Backup);ActionButton(Nav,"Sperren",Login);}
  bool PersonPicker(Action refresh){if(book.People.Count==0){Note("Legen Sie zuerst die erste Personalakte an.");ActionButton(Body,"Personalakte anlegen",()=>Edit(null));return false;}current=current??book.People[0];var box=Field("Mitarbeitende",new ComboBox{ItemsSource=book.People,SelectedItem=current});box.SelectionChanged+=(s,e)=>{if(box.SelectedItem!=null){current=(Person)box.SelectedItem;refresh();}};return true;}
  bool Locked(DateTime day){return book.Closings.Any(c=>c.Person==current.Id&&day<c.Month.AddMonths(1));}
@@ -98,4 +165,5 @@ public partial class MainWindow:Window {
  void Summary(Closing c){Note("Guthaben zu Monatsbeginn     "+Hours(c.Opening));Note("Geleistete Arbeit     "+Hours(c.Worked));Note("Zur Auszahlung     "+Hours(c.Paid)+"     ·     "+c.Amount.ToString("C"));Note("Übertrag in den Folgemonat     "+Hours(c.Carry));}
  void Backup(){Page("Datensicherung","Sichern Sie den aktuellen Datenbestand auf einem geschützten Datenträger. Die Sicherung enthält die Personalakten und den lokalen Admin-Zugang.");ActionButton(row,"Sicherung erstellen",()=>{var d=new SaveFileDialog{Filter="Don-Camillo-Sicherung|*.db",FileName="DonCamillo-"+DateTime.Now.ToString("yyyy-MM-dd-HHmm")+".db"};if(d.ShowDialog()==true){File.Copy(Store.FileName,d.FileName,true);Note("Sicherung erstellt.");}});ActionButton(row,"Sicherung wiederherstellen",()=>{var d=new OpenFileDialog{Filter="Don-Camillo-Sicherung|*.db"};if(d.ShowDialog()!=true)return;var restored=Store.Load(d.FileName);Require(restored.Hash!=null&&restored.Salt!=null,"Keine gültige Admin-Konfiguration.");if(Confirm("Aktuellen Bestand ersetzen? Vorher wird eine lokale Rücksicherung erstellt.")){File.Copy(Store.FileName,Path.Combine(Store.Folder,"Vor-Wiederherstellung-"+Guid.NewGuid()+".db"));Store.Save(restored);book=restored;current=null;Login();}});}
 }}
+
 

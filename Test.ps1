@@ -60,3 +60,14 @@ $form.Children[3].Children[1].Text='45'
 $form.Children[4].RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
 if($book.Shifts.Count -ne 6 -or $book.Shifts[0].Minutes -ne 345){throw 'Shift edit'}
 'PASS: monthly roster, numeric sorting, filter, edit existing shift'
+$auth=$wt.GetMethod('SupportVerified',[Reflection.BindingFlags]'Static,NonPublic')
+if($auth.Invoke($null,@('123'))){throw 'Admin password granted support access'}
+if($env:DONCAMILLO_VERIFY_SUPPORT -and !$auth.Invoke($null,@($env:DONCAMILLO_VERIFY_SUPPORT))){throw 'Support verification'}
+$wt.GetMethod('Login',$flags).Invoke($window,@())
+if($book.Hash -ne $book.Password('123')){throw 'Initial credential'}
+$wt.GetMethod('SetAdminPassword',$flags).Invoke($window,@('Testpasswort-2026'))
+[DonCamillo.Store]::Save($book)
+$reopened=New-Object DonCamillo.MainWindow
+$existing=$wt.GetField('book',$flags).GetValue($reopened)
+if($existing.Hash -ne $existing.Password('Testpasswort-2026') -or $existing.Hash -eq $existing.Password('123')){throw 'Existing credential changed on startup'}
+'PASS: initial login, support verification and persisted password change'

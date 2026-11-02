@@ -1,5 +1,10 @@
-<Window x:Class="DonCamillo.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Don Camillo | Personalverwaltung" Width="1080" Height="720" MinWidth="760" MinHeight="540" WindowStartupLocation="CenterScreen" Background="#F7F5EF" FontFamily="Segoe UI" Foreground="#193C34">
-<DockPanel><Border DockPanel.Dock="Top" Background="#143D33" Padding="32,19"><DockPanel><StackPanel DockPanel.Dock="Right" VerticalAlignment="Center"><TextBlock Text="PERSONALVERWALTUNG" Foreground="#DFCD9E" FontWeight="SemiBold"/><TextBlock Text="Lokaler Arbeitsplatz" Foreground="White" HorizontalAlignment="Right"/></StackPanel><StackPanel><TextBlock Text="P I Z Z E R I A" Foreground="#DFCD9E"/><TextBlock Text="Don Camillo" Foreground="White" FontFamily="Georgia" FontSize="34"/></StackPanel></DockPanel></Border>
-<WrapPanel x:Name="Nav" DockPanel.Dock="Top" Margin="30,12"/>
-<Border Margin="24,0,24,20" Background="#FFFEFB" BorderBrush="#E1DED1" BorderThickness="1" CornerRadius="9"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Body" Margin="32,8,32,26"/></ScrollViewer></Border></DockPanel></Window>
-
+<Window x:Class="DonCamillo.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Don Camillo | Personalverwaltung" Width="1120" Height="760" MinWidth="760" MinHeight="540" WindowStartupLocation="CenterScreen" Background="#F1F5F9" FontFamily="Segoe UI" FontSize="14" Foreground="#172D39">
+<DockPanel>
+ <Border DockPanel.Dock="Top" Background="#102D32" Padding="28,15"><DockPanel>
+  <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="#21474B" CornerRadius="14" Padding="13,5"><TextBlock Foreground="#B7F5DA" Text="●   Offline   ·   V3"/></Border>
+  <Border DockPanel.Dock="Left" CornerRadius="10" Background="#C2E8CD" Width="44" Height="44" Margin="0,0,12,0"><TextBlock Text="DC" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Georgia" FontWeight="Bold" Foreground="#174138" FontSize="18"/></Border>
+  <StackPanel><TextBlock Foreground="White" Text="Don Camillo" FontSize="21" FontWeight="SemiBold"/><TextBlock Foreground="#B3D0CC" Text="Pizzeria  /  Personalverwaltung" FontSize="12"/></StackPanel>
+ </DockPanel></Border>
+ <WrapPanel x:Name="Nav" DockPanel.Dock="Top" Margin="28,12"/>
+ <Border Margin="28,0,28,24" Background="White" BorderBrush="#DBE4E9" BorderThickness="1" CornerRadius="14"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Body" Margin="30,24"/></ScrollViewer></Border>
+</DockPanel></Window>
