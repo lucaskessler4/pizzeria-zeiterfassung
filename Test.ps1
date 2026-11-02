@@ -108,3 +108,19 @@ if($body.Children.Count -ne 5){throw 'Unexpected shift history in entry form'}
 
 
 
+$wt.GetField('monthFilter',$flags).SetValue($window,'')
+$wt.GetMethod('CloseMonth',$flags).Invoke($window,@())
+$list=@($body.Children | Where-Object {$_ -is [Windows.Controls.ListView]})[0]
+if($list.SelectionMode -ne [Windows.Controls.SelectionMode]::Multiple){throw 'Click selection mode'}
+$list.SelectedItems.Clear()
+$list.SelectedItems.Add($list.Items[0]) | Out-Null
+$list.SelectedItems.Add($list.Items[1]) | Out-Null
+if($list.SelectedItems.Count -ne 2){throw 'Multiple selection'}
+$monthValue=[datetime]'2026-01-01'
+$wt.GetField('month',$flags).SetValue($window,$monthValue)
+$book.Closings.Add($book.Preview($p,$monthValue,200,$model))
+$wt.GetMethod('Completed',$flags).Invoke($window,(,[DonCamillo.Person[]]@($p)))
+if($body.Children.Count -lt 8){throw 'Completed view'}
+'PASS: multiple selection and completed month report view'
+
+
