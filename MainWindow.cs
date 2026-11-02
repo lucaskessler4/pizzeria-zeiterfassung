@@ -16,7 +16,7 @@ public partial class MainWindow:Window {
  void Page(string title,string detail){Body.Children.Clear();Body.Children.Add(new TextBlock{Text=title,FontSize=29,FontWeight=FontWeights.SemiBold});Note(detail);Row();}
  void Note(string text){Body.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,12)});}
  void Row(){row=new WrapPanel();Body.Children.Add(row);}
- T Field<T>(string label,T input) where T:Control {var box=new StackPanel{Margin=new Thickness(0,6,14,10)};box.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,0,0,4)});box.Children.Add(input);row.Children.Add(box);return input;}
+ T Field<T>(string label,T input) where T:Control {input.Height=40;if(double.IsNaN(input.Width))input.Width=184;input.VerticalContentAlignment=VerticalAlignment.Center;var box=new StackPanel{Margin=new Thickness(0,6,14,10)};box.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,0,0,4)});box.Children.Add(input);row.Children.Add(box);return input;}
  TextBox Text(string label,string value){return Field(label,new TextBox{Text=value});}
  DatePicker Date(string label,DateTime date){return Field(label,new DatePicker{SelectedDate=date});}
  static DateTime Pick(DatePicker d){Require(d.SelectedDate.HasValue,"Bitte ein Datum wählen.");return d.SelectedDate.Value.Date;}
@@ -93,7 +93,7 @@ public partial class MainWindow:Window {
    dialog.Loaded+=(s,e)=>first.Focus();
    return dialog.ShowDialog()==true;
  }
- void Menu(){Nav.Children.Clear();ActionButton(Nav,"Schichten",Shifts);ActionButton(Nav,"Personal",Staff);ActionButton(Nav,"Urlaub",Vacation);ActionButton(Nav,"Monatsabschluss",CloseMonth);ActionButton(Nav,"Sicherung",Backup);ActionButton(Nav,"Sperren",Login);}
+ void Menu(){Nav.Children.Clear();ActionButton(Nav,"Schichten",Shifts);ActionButton(Nav,"Personal",Staff);ActionButton(Nav,"Arbeitszeitmodelle",()=>ModelWindow(null));ActionButton(Nav,"Urlaub",Vacation);ActionButton(Nav,"Monatsabschluss",CloseMonth);ActionButton(Nav,"Sicherung",Backup);ActionButton(Nav,"Sperren",Login);}
  bool PersonPicker(Action refresh){if(book.People.Count==0){Note("Legen Sie zuerst die erste Personalakte an.");ActionButton(Body,"Personalakte anlegen",()=>Edit(null));return false;}current=current??book.People[0];var box=Field("Mitarbeitende",new ComboBox{ItemsSource=book.People,SelectedItem=current});box.SelectionChanged+=(s,e)=>{if(box.SelectedItem!=null){current=(Person)box.SelectedItem;refresh();}};return true;}
  bool Locked(DateTime day){return book.Closings.Any(c=>c.Person==current.Id&&day<c.Month.AddMonths(1));}
  void Editable(DateTime day){Require(!Locked(day),"Dieser Zeitraum ist bereits abgeschlossen.");}
@@ -109,7 +109,11 @@ public partial class MainWindow:Window {
  int monthSort;
  void CloseMonth(){
    Page("Monatsabschluss","Geleistete Zeit nach Abzug der Pausen. Nachtschichten zählen zum Startdatum.");
-   var date=Date("Abrechnungsmonat",month);
+   var dates=book.Shifts.Select(x=>x.Start).Concat(book.Closings.Select(x=>x.Month)).Concat(book.People.SelectMany(x=>x.Rates).Select(x=>x.From)).Concat(new[]{DateTime.Today,month}).ToList();
+   var first=dates.Min();first=new DateTime(first.Year,first.Month,1).AddMonths(-1);
+   var last=dates.Max().AddMonths(12);
+   var months=Enumerable.Range(0,12*(last.Year-first.Year)+last.Month-first.Month+1).Select(i=>first.AddMonths(i)).Reverse().ToArray();
+   var date=Field("Abrechnungsmonat",new ComboBox{ItemsSource=months,ItemStringFormat="MMMM yyyy",Language=System.Windows.Markup.XmlLanguage.GetLanguage("de-DE"),SelectedItem=month});
    var filter=Text("Name oder Rolle suchen",monthFilter);
    var sort=Field("Sortieren nach",new ComboBox{ItemsSource=new[]{"Name (A–Z)","Stunden (absteigend)","Stunden (aufsteigend)"},SelectedIndex=monthSort});
    var list=new ListView{Margin=new Thickness(0,12,0,6),MaxHeight=390};
@@ -131,7 +135,7 @@ public partial class MainWindow:Window {
      var rows=ordered.ToList();list.ItemsSource=rows;list.SelectedValuePath="Person";list.SelectedValue=current;
      if(list.SelectedIndex<0&&rows.Count>0)list.SelectedIndex=0;
    };
-   date.SelectedDateChanged+=(s,e)=>{if(date.SelectedDate.HasValue){var d=Pick(date);month=new DateTime(d.Year,d.Month,1);refresh();}};
+   date.SelectionChanged+=(s,e)=>{if(date.SelectedItem!=null){month=(DateTime)date.SelectedItem;refresh();}};
    filter.TextChanged+=(s,e)=>refresh();sort.SelectionChanged+=(s,e)=>refresh();refresh();
    Action select=()=>{current=list.SelectedValue as Person;Require(current!=null,"Bitte eine Person auswählen.");};
    Row();ActionButton(row,"Arbeitszeiten bearbeiten",()=>{select();MonthShifts();});
@@ -158,12 +162,18 @@ public partial class MainWindow:Window {
      UpdateShift(shift,day,start,end,pause);Save();MonthShifts();
    });
  }
- void Payroll(){
+ void Payroll(){Payroll(null);}
+ void Payroll(WorkModel chosen){
    Page("Abrechnung",current.Name+"   ·   "+month.ToString("MMMM yyyy"));
    ActionButton(row,"Zur Monatsübersicht",CloseMonth);var saved=book.Closings.FirstOrDefault(c=>c.Person==current.Id&&c.Month==month);
- if(saved!=null){Summary(saved);Note("Abgeschlossen");return;}Row();var limit=Text("Auszahlungsbudget für diesen Monat (€)","");Note("Den Betrag aus der Lohnabrechnung für diese Person übernehmen. Urlaubsentgelt und andere Entgeltbestandteile vorab berücksichtigen. Guthaben wird hier zum Stundenlohn des Abrechnungsmonats bewertet.");ActionButton(Body,"Vorschau berechnen",()=>{var c=book.Preview(current,month,Number(limit,1000000));var previous=book.Closings.Where(x=>x.Person==current.Id).OrderBy(x=>x.Month).LastOrDefault();Require(previous==null||month==previous.Month.AddMonths(1),"Bitte unmittelbar nach dem letzten abgeschlossenen Monat fortfahren.");Require(previous!=null||!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<month),"Bitte zuerst den frühesten Monat mit Arbeitszeiten abschließen.");Page("Abschluss prüfen",current.Name+"   ·   "+month.ToString("MMMM yyyy"));Summary(c);ActionButton(Body,"Zurück zur Eingabe",CloseMonth);ActionButton(Body,"Monat verbindlich abschließen",()=>{Require(month.AddMonths(1)<=DateTime.Today,"Der laufende Monat kann erst nach Monatsende abgeschlossen werden.");if(Confirm("Diesen Monat abschließen und gegen Änderungen sperren?")){book.Closings.Add(c);Save();CloseMonth();}});});}
- void Summary(Closing c){Note("Guthaben zu Monatsbeginn     "+Hours(c.Opening));Note("Geleistete Arbeit     "+Hours(c.Worked));Note("Zur Auszahlung     "+Hours(c.Paid)+"     ·     "+c.Amount.ToString("C"));Note("Übertrag in den Folgemonat     "+Hours(c.Carry));}
- void Backup(){Page("Datensicherung","Sichern Sie den aktuellen Datenbestand auf einem geschützten Datenträger. Die Sicherung enthält die Personalakten und den lokalen Admin-Zugang.");ActionButton(row,"Sicherung erstellen",()=>{var d=new SaveFileDialog{Filter="Don-Camillo-Sicherung|*.db",FileName="DonCamillo-"+DateTime.Now.ToString("yyyy-MM-dd-HHmm")+".db"};if(d.ShowDialog()==true){File.Copy(Store.FileName,d.FileName,true);Note("Sicherung erstellt.");}});ActionButton(row,"Sicherung wiederherstellen",()=>{var d=new OpenFileDialog{Filter="Don-Camillo-Sicherung|*.db"};if(d.ShowDialog()!=true)return;var restored=Store.Load(d.FileName);Require(restored.Hash!=null&&restored.Salt!=null,"Keine gültige Admin-Konfiguration.");if(Confirm("Aktuellen Bestand ersetzen? Vorher wird eine lokale Rücksicherung erstellt.")){File.Copy(Store.FileName,Path.Combine(Store.Folder,"Vor-Wiederherstellung-"+Guid.NewGuid()+".db"));Store.Save(restored);book=restored;current=null;Login();}});}
+ if(saved!=null){Summary(saved);Note("Abgeschlossen");return;}Row();var models=new ComboBox();models.Items.Add("Manuelle Eingabe");foreach(var item in book.Models.Where(x=>x.Person==current.Id))models.Items.Add(item);
+ Field("Arbeitszeitmodell",models);models.SelectedItem=(object)chosen??models.Items[0];
+ var limit=Text("Auszahlungsbudget (€)",chosen==null?"":chosen.Budget.ToString("0.00"));
+ models.SelectionChanged+=(s,e)=>{var item=models.SelectedItem as WorkModel;limit.Text=item==null?"":item.Budget.ToString("0.00");};
+ ActionButton(row,"+ Modell hinzufügen",()=>ModelWindow(current));Note("Den Betrag aus der Lohnabrechnung für diese Person übernehmen. Urlaubsentgelt und andere Entgeltbestandteile vorab berücksichtigen. Guthaben wird hier zum Stundenlohn des Abrechnungsmonats bewertet.");ActionButton(Body,"Vorschau berechnen",()=>{var c=book.Preview(current,month,Number(limit,1000000),models.SelectedItem as WorkModel);var previous=book.Closings.Where(x=>x.Person==current.Id).OrderBy(x=>x.Month).LastOrDefault();Require(previous==null||month==previous.Month.AddMonths(1),"Bitte unmittelbar nach dem letzten abgeschlossenen Monat fortfahren.");Require(previous!=null||!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<month),"Bitte zuerst den frühesten Monat mit Arbeitszeiten abschließen.");Page("Abschluss prüfen",current.Name+"   ·   "+month.ToString("MMMM yyyy"));Summary(c);ActionButton(Body,"Zurück zur Eingabe",CloseMonth);ActionButton(Body,"Monat verbindlich abschließen",()=>{Require(month.AddMonths(1)<=DateTime.Today,"Der laufende Monat kann erst nach Monatsende abgeschlossen werden.");if(Confirm("Diesen Monat abschließen und gegen Änderungen sperren?")){book.Closings.Add(c);Save();CloseMonth();}});});}
+ void Summary(Closing c){if(c.ModelName!=null)Note(c.ModelName+"   ·   "+c.HourlyWage.ToString("C")+" / Std.");Note("Guthaben zu Monatsbeginn     "+Hours(c.Opening));Note("Geleistete Arbeit     "+Hours(c.Worked));Note("Zur Auszahlung     "+Hours(c.Paid)+"     ·     "+c.Amount.ToString("C"));Note("Übertrag in den Folgemonat     "+Hours(c.Carry));}
+ void Backup(){Page("Datensicherung","Eine PDF-Sicherung lässt sich lesen und hier wiederherstellen. Eine .db-Datei enthält denselben Datenbestand als reine Datenbank. Beide enthalten vertrauliche Personaldaten.");ActionButton(row,"Als PDF sichern",()=>{var d=new SaveFileDialog{Filter="PDF-Sicherung|*.pdf",FileName="DonCamillo-"+DateTime.Today.ToString("yyyy-MM-dd")+".pdf"};if(d.ShowDialog()==true){PdfBackup.Write(d.FileName,book);Note("PDF mit Bericht und eingebetteter Datensicherung gespeichert.");}});ActionButton(row,"Datenbank sichern",()=>{var d=new SaveFileDialog{Filter="Don-Camillo-Sicherung|*.db",FileName="DonCamillo-"+DateTime.Now.ToString("yyyy-MM-dd-HHmm")+".db"};if(d.ShowDialog()==true){File.Copy(Store.FileName,d.FileName,true);Note("Sicherung erstellt.");}});ActionButton(row,"Sicherung wiederherstellen",()=>{var d=new OpenFileDialog{Filter="Don-Camillo-Sicherung|*.db;*.pdf"};if(d.ShowDialog()!=true)return;var restored=Path.GetExtension(d.FileName).Equals(".pdf",StringComparison.OrdinalIgnoreCase)?PdfBackup.Read(d.FileName):Store.Load(d.FileName);Require(restored.Hash!=null&&restored.Salt!=null,"Keine gültige Admin-Konfiguration.");if(Confirm("Aktuellen Bestand ersetzen? Vorher wird eine lokale Rücksicherung erstellt.")){File.Copy(Store.FileName,Path.Combine(Store.Folder,"Vor-Wiederherstellung-"+Guid.NewGuid()+".db"));Store.Save(restored);book=restored;current=null;Login();}});}
 }}
+
 
 

@@ -6,3 +6,4 @@ obj/
 *.sqlite*
 backups/
 USB/DonCamillo.exe
+doncamillo-test-*/

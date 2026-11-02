@@ -22,3 +22,5 @@ DonCamillo.csproj mit dem 64-Bit-MSBuild des Windows .NET Frameworks bauen. Test
 
 Im Monatsabschluss zeigt die Teamliste die Arbeitszeit je Person einschließlich Personen ohne Schichten. Nach Namen oder Rolle suchen und nach Namen oder Stunden sortieren. Über Arbeitszeiten bearbeiten einzelne offene Schichten korrigieren oder hinzufügen. Das Auszahlungsbudget wird erst unter Abrechnung öffnen benötigt.
 
+
+V4: Arbeitszeitmodelle im eigenen Fenster pro Person mit Stundenlohn und monatlichem Budget pflegen. In der Abrechnung ein Modell auswählen oder direkt hinzufügen. Der Modelllohn gilt für die betreffende Abrechnung. PDF-Sicherungen enthalten den lesbaren Bericht und den vollständigen eingebetteten Datenbestand und können über Sicherung wiederherstellen eingespielt werden.

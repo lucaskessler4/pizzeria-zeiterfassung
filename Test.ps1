@@ -22,7 +22,7 @@ if($c.Worked -ne 2160 -or $c.Carry -ne 240 -or $c.Amount -ne 600){throw 'January
 $book.Closings.Add($c)
 $c=$book.Preview($p,[datetime]'2026-02-01',600)
 if($c.Carry -ne 0 -or $c.Paid -ne 240 -or $c.Amount -ne 60){throw 'February'}
-$tmp=Join-Path ([IO.Path]::GetTempPath()) ('doncamillo-test-'+[guid]::NewGuid())
+$tmp=Join-Path ((Get-Location).Path) ('doncamillo-test-'+[guid]::NewGuid())
 [IO.Directory]::CreateDirectory($tmp) | Out-Null
 $type=$assembly.GetType('DonCamillo.Store')
 $type.GetField('Folder').SetValue($null,$tmp)
@@ -71,3 +71,22 @@ $reopened=New-Object DonCamillo.MainWindow
 $existing=$wt.GetField('book',$flags).GetValue($reopened)
 if($existing.Hash -ne $existing.Password('Testpasswort-2026') -or $existing.Hash -eq $existing.Password('123')){throw 'Existing credential changed on startup'}
 'PASS: initial login, support verification and persisted password change'
+$model=New-Object DonCamillo.WorkModel
+$model.Name='Abenddienst'; $model.Person=$p.Id; $model.Wage=20; $model.Budget=200
+$book.Models.Add($model)
+$result=$book.Preview($p,[datetime]'2026-01-01',200,$model)
+if($result.Paid -ne 600 -or $result.ModelName -ne 'Abenddienst'){throw 'Model payroll rate'}
+$pdf=$assembly.GetType('DonCamillo.PdfBackup')
+$file=Join-Path $tmp 'Sicherung.pdf'
+$pdf.GetMethod('Write').Invoke($null,@([string]$file,$book.PSObject.BaseObject))
+$recovered=$pdf.GetMethod('Read').Invoke($null,@([string]$file))
+if($recovered.Models.Count -ne 1 -or $recovered.Hash -ne $book.Hash -or $recovered.Shifts.Count -ne $book.Shifts.Count){throw 'PDF restore'}
+$wt.GetMethod('CloseMonth',$flags).Invoke($window,@())
+$picker=$body.Children[2].Children[0].Children[1]
+$picker.SelectedItem=[datetime]'2026-02-01'
+$list=@($body.Children | Where-Object {$_ -is [Windows.Controls.ListView]})[0]
+if($list.Items[0].Minutes -ne 0 -or $wt.GetField('month',$flags).GetValue($window).Month -ne 2){throw 'Month selection'}
+'PASS: PDF backup and restore, model wage, month dropdown'
+
+
+

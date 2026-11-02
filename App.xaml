@@ -11,7 +11,22 @@
 <Style TargetType="GridViewColumnHeader"><Setter Property="Background" Value="#EAF2F3"/><Setter Property="Foreground" Value="#284851"/><Setter Property="Padding" Value="8"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
 <Style TargetType="ListViewItem"><Setter Property="Padding" Value="6,8"/><Setter Property="MinHeight" Value="36"/></Style>
 <Style TargetType="TextBox"><Setter Property="Template" Value="{StaticResource InputFrame}"/><Setter Property="Padding" Value="6"/><Setter Property="MinWidth" Value="92"/></Style>
-<Style TargetType="ComboBox"><Setter Property="MinWidth" Value="130"/><Setter Property="Padding" Value="5"/></Style>
+<Style TargetType="ComboBox">
+ <Setter Property="MinWidth" Value="130"/><Setter Property="Template"><Setter.Value>
+ <ControlTemplate TargetType="ComboBox"><Grid>
+ <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}">
+ <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border CornerRadius="7" BorderBrush="#9FAFB9" BorderThickness="1" Background="White"><TextBlock Text="⌄" Foreground="#38695F" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/></Border></ControlTemplate></ToggleButton.Template>
+ </ToggleButton>
+ <ContentPresenter Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+ <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+ <Border Background="White" BorderBrush="#B6CBC5" BorderThickness="1" CornerRadius="7" Padding="4" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}"><ScrollViewer MaxHeight="290" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border></Popup>
+ </Grid></ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style TargetType="ComboBoxItem"><Setter Property="Padding" Value="10,6"/></Style>
+<Style TargetType="DatePicker"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePicker"><Grid>
+ <Border BorderBrush="#9FAFB9" Background="White" BorderThickness="1" CornerRadius="7"><DockPanel Margin="4,0"><Button x:Name="PART_Button" DockPanel.Dock="Right" Content="▦" Margin="0,4" Padding="8,0" Focusable="False"/><DatePickerTextBox x:Name="PART_TextBox" VerticalContentAlignment="Center" BorderThickness="0" Background="Transparent"/></DockPanel></Border><Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" StaysOpen="False"/>
+ </Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Application.Resources></Application>
+
 
 
