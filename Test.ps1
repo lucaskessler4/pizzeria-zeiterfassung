@@ -90,3 +90,21 @@ if($list.Items[0].Minutes -ne 0 -or $wt.GetField('month',$flags).GetValue($windo
 
 
 
+$wt.GetMethod('Login',$flags).Invoke($window,@())
+$password=$body.Children[2].Children[0].Children[1]
+$password.Password='123'
+$window.Measure((New-Object Windows.Size(1120,760)))
+$window.Arrange((New-Object Windows.Rect(0,0,1120,760)))
+$window.UpdateLayout()
+$password.ApplyTemplate() | Out-Null
+$password.Measure((New-Object Windows.Size(268,48)))
+$password.Arrange((New-Object Windows.Rect(0,0,268,48)))
+$password.UpdateLayout()
+$hostControl=$password.Template.FindName('PART_ContentHost',$password)
+if($password.PasswordChar -ne '*' -or $hostControl.ActualHeight -lt 24){throw 'Password glyph area is clipped'}
+$wt.GetMethod('Shifts',$flags).Invoke($window,@())
+if($body.Children.Count -ne 5){throw 'Unexpected shift history in entry form'}
+'PASS: password mask and input height, shift entry without history'
+
+
+
