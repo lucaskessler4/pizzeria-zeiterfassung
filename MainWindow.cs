@@ -34,11 +34,68 @@ public partial class MainWindow:Window {
  void Staff(){Page("Personal","Team, Aufgaben und Konditionen");ActionButton(row,"+ Personalakte",()=>Edit(null));foreach(var p in book.People.OrderBy(x=>x.Name)){Row();ActionButton(row,p.Name+"   ·   "+p.Role,()=>Edit(p));}}
  void Edit(Person p){bool fresh=p==null;Page(fresh?"Neue Personalakte":p.Name,"Stundenlöhne gelten jeweils ab dem ersten Tag des gewählten Monats.");var name=Text("Name",fresh?"":p.Name);var role=Text("Rolle",fresh?"":p.Role);Row();var days=Text("Jahresurlaub in Tagen",fresh?"":p.Days.ToString());var opening=Text("Anfangsguthaben in Minuten",fresh?"0":p.Opening.ToString());opening.IsReadOnly=!fresh;var last=fresh?null:p.Rates.OrderBy(x=>x.From).Last();Row();var wage=Text("Stundenlohn (€)",fresh?"":last.Wage.ToString("0.00"));var from=Date("Lohn gültig ab Monat",fresh?month:last.From);ActionButton(Body,"Personalakte speichern",()=>{var n=name.Text.Trim();var r=role.Text.Trim();Require(n.Length>0&&r.Length>0,"Name und Rolle ausfüllen.");var w=Number(wage,10000);Require(w>0,"Stundenlohn muss positiv sein.");int d=Whole(days,366),o=Whole(opening,600000);var m=Pick(from);m=new DateTime(m.Year,m.Month,1);var person=p??new Person();var existing=person.Rates.FirstOrDefault(x=>x.From==m);if(existing==null||existing.Wage!=w){Require(!book.Closings.Any(c=>c.Person==person.Id&&m<=c.Month),"Der Lohn eines abgeschlossenen Monats ist gesperrt.");person.Rates.Remove(existing);person.Rates.Add(new Rate{From=m,Wage=w});}person.Name=n;person.Role=r;person.Days=d;person.Opening=o;if(fresh)book.People.Add(person);current=person;Save();Staff();});}
  static TimeSpan Clock(TextBox t){TimeSpan time;Require(TimeSpan.TryParseExact(t.Text.Trim(),new[]{"h\\:mm","hh\\:mm"},CultureInfo.InvariantCulture,out time)&&time.TotalHours<24,"Uhrzeit im Format HH:mm eingeben.");return time;}
- void Shifts(){Page("Schichtbuch","Arbeitsbeginn, Feierabend und Pausen je Person erfassen.");if(!PersonPicker(Shifts))return;Row();var day=Date("Schichtdatum",DateTime.Today);var start=Text("Beginn","17:00");var end=Text("Ende","23:00");var pause=Text("Pause (Minuten)","0");ActionButton(Body,"Schicht speichern",()=>{var a=Pick(day)+Clock(start);var b=Pick(day)+Clock(end);Require(a!=b,"Beginn und Ende sind identisch.");if(b<a)b=b.AddDays(1);Editable(a);int rest=String.IsNullOrWhiteSpace(pause.Text)?0:Whole(pause,1439);Require(rest<(b-a).TotalMinutes,"Die Pause muss kürzer als die Schicht sein.");Require(!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<b&&x.End>a),"Die Schicht überschneidet sich mit einer vorhandenen Schicht.");Require(!book.Leaves.Any(x=>x.Person==current.Id&&x.Date<b&&x.Date.AddDays(1)>a),"Für diesen Zeitraum ist Urlaub eingetragen.");book.Shifts.Add(new Shift{Person=current.Id,Start=a,End=b,Pause=rest});Save();Shifts();});
+ void Shifts(){Page("Schichtbuch","Arbeitsbeginn, Feierabend und Pausen je Person erfassen.");if(!PersonPicker(Shifts))return;Row();var day=Date("Schichtdatum",DateTime.Today);var start=Text("Beginn","17:00");var end=Text("Ende","23:00");var pause=Text("Pause (Minuten)","0");ActionButton(Body,"Schicht speichern",()=>{UpdateShift(null,day,start,end,pause);Save();Shifts();});
  foreach(var s in book.Shifts.Where(x=>x.Person==current.Id).OrderByDescending(x=>x.Start)){Row();row.Children.Add(new TextBlock{VerticalAlignment=VerticalAlignment.Center,Text=s.Start.ToString("dd.MM.yyyy   HH:mm")+" – "+s.End.ToString("HH:mm")+"    ·    Pause "+s.Pause+" min    ·    "+Hours(s.Minutes)+"     "});if(!Locked(s.Start))ActionButton(row,"Entfernen",()=>{if(Confirm("Schicht entfernen?")){book.Shifts.Remove(s);Save();Shifts();}});}}
  void Vacation(){Page("Urlaub","Je vorgesehenem Arbeitstag einen Urlaubstag buchen.");if(!PersonPicker(Vacation))return;int year=DateTime.Today.Year;int used=book.Leaves.Count(x=>x.Person==current.Id&&x.Date.Year==year);Note(year+"   ·   Anspruch "+current.Days+" Tage   ·   Gebucht "+used+"   ·   Rest "+(current.Days-used));Row();var day=Date("Urlaubstag",DateTime.Today);ActionButton(Body,"Urlaubstag buchen",()=>{var d=Pick(day);Editable(d);Require(!book.Leaves.Any(x=>x.Person==current.Id&&x.Date==d),"Dieser Tag ist bereits gebucht.");Require(!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<d.AddDays(1)&&x.End>d),"An diesem Tag ist eine Schicht eingetragen.");book.Leaves.Add(new Leave{Person=current.Id,Date=d});Save();Vacation();});foreach(var l in book.Leaves.Where(x=>x.Person==current.Id).OrderByDescending(x=>x.Date)){Row();row.Children.Add(new TextBlock{Text=l.Date.ToLongDateString()+"     ",VerticalAlignment=VerticalAlignment.Center});if(!Locked(l.Date))ActionButton(row,"Stornieren",()=>{if(Confirm("Urlaubstag stornieren?")){book.Leaves.Remove(l);Save();Vacation();}});}}
- void CloseMonth(){Page("Monatsabschluss","Stundenkonto prüfen und den Übertrag für den Folgemonat festschreiben. Nachtschichten zählen zum Startdatum.");if(!PersonPicker(CloseMonth))return;var date=Date("Abrechnungsmonat",month);date.SelectedDateChanged+=(s,e)=>{if(date.SelectedDate.HasValue){var d=Pick(date);month=new DateTime(d.Year,d.Month,1);CloseMonth();}};var saved=book.Closings.FirstOrDefault(c=>c.Person==current.Id&&c.Month==month);
- if(saved!=null){Summary(saved);Note("Abgeschlossen");return;}Row();var limit=Text("Für Arbeitsstunden verfügbarer Bruttobetrag (€)","");Note("Den Betrag aus der Lohnabrechnung für diese Person übernehmen. Urlaubsentgelt und andere Entgeltbestandteile vorab berücksichtigen. Guthaben wird hier zum Stundenlohn des Abrechnungsmonats bewertet.");ActionButton(Body,"Vorschau berechnen",()=>{var c=book.Preview(current,month,Number(limit,1000000));var previous=book.Closings.Where(x=>x.Person==current.Id).OrderBy(x=>x.Month).LastOrDefault();Require(previous==null||month==previous.Month.AddMonths(1),"Bitte unmittelbar nach dem letzten abgeschlossenen Monat fortfahren.");Require(previous!=null||!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<month),"Bitte zuerst den frühesten Monat mit Arbeitszeiten abschließen.");Page("Abschluss prüfen",current.Name+"   ·   "+month.ToString("MMMM yyyy"));Summary(c);ActionButton(Body,"Zurück zur Eingabe",CloseMonth);ActionButton(Body,"Monat verbindlich abschließen",()=>{Require(month.AddMonths(1)<=DateTime.Today,"Der laufende Monat kann erst nach Monatsende abgeschlossen werden.");if(Confirm("Diesen Monat abschließen und gegen Änderungen sperren?")){book.Closings.Add(c);Save();CloseMonth();}});});}
+ void UpdateShift(Shift original,DatePicker day,TextBox start,TextBox end,TextBox pause){var a=Pick(day)+Clock(start);var b=Pick(day)+Clock(end);Require(a!=b,"Beginn und Ende sind identisch.");if(b<a)b=b.AddDays(1);Editable(a);int rest=String.IsNullOrWhiteSpace(pause.Text)?0:Whole(pause,1439);Require(rest<(b-a).TotalMinutes,"Die Pause muss kürzer als die Schicht sein.");Require(!book.Shifts.Any(x=>x!=original&&x.Person==current.Id&&x.Start<b&&x.End>a),"Die Schicht überschneidet sich mit einer vorhandenen Schicht.");Require(!book.Leaves.Any(x=>x.Person==current.Id&&x.Date<b&&x.Date.AddDays(1)>a),"Für diesen Zeitraum ist Urlaub eingetragen.");var shift=original??new Shift(); shift.Person=current.Id; shift.Start=a; shift.End=b; shift.Pause=rest; if(original==null)book.Shifts.Add(shift);}
+ string monthFilter="";
+ int monthSort;
+ void CloseMonth(){
+   Page("Monatsabschluss","Geleistete Zeit nach Abzug der Pausen. Nachtschichten zählen zum Startdatum.");
+   var date=Date("Abrechnungsmonat",month);
+   var filter=Text("Name oder Rolle suchen",monthFilter);
+   var sort=Field("Sortieren nach",new ComboBox{ItemsSource=new[]{"Name (A–Z)","Stunden (absteigend)","Stunden (aufsteigend)"},SelectedIndex=monthSort});
+   var list=new ListView{Margin=new Thickness(0,12,0,6),MaxHeight=390};
+   var view=new GridView();
+   foreach(var column in new[]{"Name","Rolle","Arbeitszeit","Schichten","Status"}){
+     view.Columns.Add(new GridViewColumn{Header=column,Width=column=="Name"?180:120,DisplayMemberBinding=new System.Windows.Data.Binding(column)});
+   }
+   list.View=view;Body.Children.Add(list);
+   Action refresh=()=>{
+     monthFilter=filter.Text; monthSort=sort.SelectedIndex;
+     var items=book.People.Select(p=>{
+       var shifts=book.Shifts.Where(x=>x.Person==p.Id&&x.Start>=month&&x.Start<month.AddMonths(1)).ToList();
+       int minutes=shifts.Sum(x=>x.Minutes);
+       return new {Person=p,Name=p.Name,Rolle=p.Role,Minutes=minutes,Arbeitszeit=Hours(minutes),Schichten=shifts.Count,Status=book.Closings.Any(c=>c.Person==p.Id&&c.Month==month)?"Abgeschlossen":"Offen"};
+     }).Where(x=>(x.Name+" "+x.Rolle).IndexOf(monthFilter.Trim(),StringComparison.CurrentCultureIgnoreCase)>=0);
+     var ordered=items.OrderBy(x=>x.Name);
+     if(monthSort==1)ordered=items.OrderByDescending(x=>x.Minutes).ThenBy(x=>x.Name);
+     if(monthSort==2)ordered=items.OrderBy(x=>x.Minutes).ThenBy(x=>x.Name);
+     var rows=ordered.ToList();list.ItemsSource=rows;list.SelectedValuePath="Person";list.SelectedValue=current;
+     if(list.SelectedIndex<0&&rows.Count>0)list.SelectedIndex=0;
+   };
+   date.SelectedDateChanged+=(s,e)=>{if(date.SelectedDate.HasValue){var d=Pick(date);month=new DateTime(d.Year,d.Month,1);refresh();}};
+   filter.TextChanged+=(s,e)=>refresh();sort.SelectionChanged+=(s,e)=>refresh();refresh();
+   Action select=()=>{current=list.SelectedValue as Person;Require(current!=null,"Bitte eine Person auswählen.");};
+   Row();ActionButton(row,"Arbeitszeiten bearbeiten",()=>{select();MonthShifts();});
+   ActionButton(row,"Abrechnung öffnen",()=>{select();Payroll();});
+ }
+ void MonthShifts(){
+   Page("Arbeitszeiten",current.Name+"   ·   "+month.ToString("MMMM yyyy"));
+   ActionButton(row,"Zur Monatsübersicht",CloseMonth);
+   var shifts=book.Shifts.Where(x=>x.Person==current.Id&&x.Start>=month&&x.Start<month.AddMonths(1)).OrderBy(x=>x.Start).ToList();
+   Note("Geleistet: "+Hours(shifts.Sum(x=>x.Minutes)));
+   if(!Locked(month))ShiftForm(null);
+   foreach(var shift in shifts){
+     Note(shift.Start.ToString("dd.MM.yyyy   HH:mm")+" – "+shift.End.ToString("dd.MM. HH:mm")+"   ·   Pause "+shift.Pause+" min   ·   "+Hours(shift.Minutes));
+     if(!Locked(month))ShiftForm(shift);
+   }
+ }
+ void ShiftForm(Shift shift){
+   Row();var day=Date(shift==null?"Neue Schicht":"Schichtdatum",shift==null?month:shift.Start.Date);
+   var start=Text("Beginn",shift==null?"17:00":shift.Start.ToString("HH:mm"));
+   var end=Text("Ende",shift==null?"23:00":shift.End.ToString("HH:mm"));
+   var pause=Text("Pause (Minuten)",shift==null?"0":shift.Pause.ToString());
+   ActionButton(row,shift==null?"Hinzufügen":"Änderung speichern",()=>{
+     Require(Pick(day)>=month&&Pick(day)<month.AddMonths(1),"Bitte ein Datum im ausgewählten Monat wählen.");
+     UpdateShift(shift,day,start,end,pause);Save();MonthShifts();
+   });
+ }
+ void Payroll(){
+   Page("Abrechnung",current.Name+"   ·   "+month.ToString("MMMM yyyy"));
+   ActionButton(row,"Zur Monatsübersicht",CloseMonth);var saved=book.Closings.FirstOrDefault(c=>c.Person==current.Id&&c.Month==month);
+ if(saved!=null){Summary(saved);Note("Abgeschlossen");return;}Row();var limit=Text("Auszahlungsbudget für diesen Monat (€)","");Note("Den Betrag aus der Lohnabrechnung für diese Person übernehmen. Urlaubsentgelt und andere Entgeltbestandteile vorab berücksichtigen. Guthaben wird hier zum Stundenlohn des Abrechnungsmonats bewertet.");ActionButton(Body,"Vorschau berechnen",()=>{var c=book.Preview(current,month,Number(limit,1000000));var previous=book.Closings.Where(x=>x.Person==current.Id).OrderBy(x=>x.Month).LastOrDefault();Require(previous==null||month==previous.Month.AddMonths(1),"Bitte unmittelbar nach dem letzten abgeschlossenen Monat fortfahren.");Require(previous!=null||!book.Shifts.Any(x=>x.Person==current.Id&&x.Start<month),"Bitte zuerst den frühesten Monat mit Arbeitszeiten abschließen.");Page("Abschluss prüfen",current.Name+"   ·   "+month.ToString("MMMM yyyy"));Summary(c);ActionButton(Body,"Zurück zur Eingabe",CloseMonth);ActionButton(Body,"Monat verbindlich abschließen",()=>{Require(month.AddMonths(1)<=DateTime.Today,"Der laufende Monat kann erst nach Monatsende abgeschlossen werden.");if(Confirm("Diesen Monat abschließen und gegen Änderungen sperren?")){book.Closings.Add(c);Save();CloseMonth();}});});}
  void Summary(Closing c){Note("Guthaben zu Monatsbeginn     "+Hours(c.Opening));Note("Geleistete Arbeit     "+Hours(c.Worked));Note("Zur Auszahlung     "+Hours(c.Paid)+"     ·     "+c.Amount.ToString("C"));Note("Übertrag in den Folgemonat     "+Hours(c.Carry));}
  void Backup(){Page("Datensicherung","Sichern Sie den aktuellen Datenbestand auf einem geschützten Datenträger. Die Sicherung enthält die Personalakten und den lokalen Admin-Zugang.");ActionButton(row,"Sicherung erstellen",()=>{var d=new SaveFileDialog{Filter="Don-Camillo-Sicherung|*.db",FileName="DonCamillo-"+DateTime.Now.ToString("yyyy-MM-dd-HHmm")+".db"};if(d.ShowDialog()==true){File.Copy(Store.FileName,d.FileName,true);Note("Sicherung erstellt.");}});ActionButton(row,"Sicherung wiederherstellen",()=>{var d=new OpenFileDialog{Filter="Don-Camillo-Sicherung|*.db"};if(d.ShowDialog()!=true)return;var restored=Store.Load(d.FileName);Require(restored.Hash!=null&&restored.Salt!=null,"Keine gültige Admin-Konfiguration.");if(Confirm("Aktuellen Bestand ersetzen? Vorher wird eine lokale Rücksicherung erstellt.")){File.Copy(Store.FileName,Path.Combine(Store.Folder,"Vor-Wiederherstellung-"+Guid.NewGuid()+".db"));Store.Save(restored);book=restored;current=null;Login();}});}
 }}
+

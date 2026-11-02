@@ -19,3 +19,5 @@ Die Datenbank liegt unter %LOCALAPPDATA%\DonCamillo\Personal.db im Windows-Benut
 ## Build und Prüfung
 
 DonCamillo.csproj mit dem 64-Bit-MSBuild des Windows .NET Frameworks bauen. Test.ps1 mit Windows PowerShell im STA-Modus aus dem Projektordner ausführen. Die Prüfung verwendet eine separate Testdatenbank.
+
+Im Monatsabschluss zeigt die Teamliste die Arbeitszeit je Person einschließlich Personen ohne Schichten. Nach Namen oder Rolle suchen und nach Namen oder Stunden sortieren. Über Arbeitszeiten bearbeiten einzelne offene Schichten korrigieren oder hinzufügen. Das Auszahlungsbudget wird erst unter Abrechnung öffnen benötigt.
