@@ -1,7 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-  </PropertyGroup>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><Configuration Condition="'$(Configuration)'==''">Release</Configuration><OutputType>WinExe</OutputType><AssemblyName>DonCamillo</AssemblyName><RootNamespace>DonCamillo</RootNamespace><TargetFrameworkVersion>v4.0</TargetFrameworkVersion><OutputPath>bin\$(Configuration)</OutputPath><PlatformTarget>x64</PlatformTarget></PropertyGroup>
+  <ItemGroup><Reference Include="System"/><Reference Include="System.Core"/><Reference Include="System.Xml"/><Reference Include="WindowsBase"/><Reference Include="PresentationCore"/><Reference Include="PresentationFramework"/><Reference Include="System.Xaml"/><ApplicationDefinition Include="App.xaml"/><Page Include="MainWindow.xaml"/><Compile Include="App.xaml.cs"/><Compile Include="MainWindow.cs"/><Compile Include="Store.cs"/></ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 </Project>
+
